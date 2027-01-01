@@ -1,0 +1,30 @@
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+anthropic>=0.49.0
+python-dotenv>=1.0.0
+pydantic>=2.0.0
+pydantic-settings>=2.0.0
+httpx>=0.27.0
+jinja2>=3.1.0
+aiofiles>=24.1.0
+
+# 情感分析（BERT 模型）
+torch>=2.0.0
+transformers>=4.30.0
+protobuf>=4.0.0
+
+# LangChain RAG 知识库
+langchain>=0.2.0
+langchain-community>=0.2.0
+langchain-core>=0.2.0
+sentence-transformers>=2.2.0
+faiss-cpu>=1.7.0
+pypdf>=4.0.0
+python-multipart>=0.0.9
+
+# 混合检索：BM25 为项目内纯 Python 实现（app/knowledge_base/bm25.py），无额外依赖
+# 精排：复用 sentence-transformers 的 CrossEncoder，无额外依赖
+
+# ── 可选：RAGAS 标准评测指标（不装也能跑内置启发式指标）──
+# pip install ragas datasets
+

@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <link rel="stylesheet" href="/static/style.css?v=20260615">
+    <link rel="icon" href="/static/book.svg">
+</head>
+<body>
+
+<div class="chat-container">
+    <!-- 头部 -->
+    <div class="chat-header">
+        <h1>
+            <img class="header-icon" src="/static/book.svg" alt="robot">
+            我来助你
+            <span class="status-dot">在线</span>
+        </h1>
+        <div class="header-actions">
+            <button class="btn-icon" id="btn-personality-toggle" title="人格切换" onclick="togglePersonalityPanel()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="8" r="4"></circle>
+                    <path d="M20 21a8 8 0 1 0-16 0"></path>
+                </svg>
+            </button>
+            <button class="btn-icon" id="btn-kb-toggle" title="知识库" onclick="toggleKnowledgeBase()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- ── 人格切换面板 ── -->
+    <div class="panel personality-panel" id="personality-panel" style="display:none;">
+        <div class="panel-inner">
+            <div class="panel-title">
+                <span>🎭 切换人格 · 当前: <span id="current-personality-name">小星</span></span>
+            </div>
+            <div class="personality-grid" id="personality-grid">
+                <!-- 由 JS 动态渲染 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ── 知识库面板 ── -->
+    <div class="kb-panel" id="kb-panel" style="display:none;">
+        <div class="kb-panel-inner">
+            <!-- RAG 开关 -->
+            <div class="kb-toggle-row">
+                <div class="kb-toggle-label">
+                    <span class="kb-icon">🔍</span>
+                    <span>RAG 检索增强</span>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="rag-toggle">
+                    <span class="switch-slider"></span>
+                </label>
+            </div>
+
+            <!-- 上传区域 -->
+            <div class="kb-upload-zone" id="upload-zone">
+                <div class="upload-icon">📄</div>
+                <div class="upload-text">
+                    拖拽文件到此处，或 <span class="upload-link" onclick="document.getElementById('file-input').click()">点击选择</span>
+                </div>
+                <div class="upload-hint">支持 PDF / TXT / Markdown / CSV（最大 20MB）</div>
+                <input type="file" id="file-input" multiple hidden accept=".txt,.md,.pdf,.csv">
+            </div>
+
+            <!-- 文件列表 -->
+            <div class="kb-files-header">
+                <span>📚 知识库文件</span>
+                <span class="kb-file-count" id="file-count">0 个文件</span>
+            </div>
+            <div class="kb-file-list" id="file-list">
+                <div class="kb-empty">暂无文件，上传文档开始构建知识库</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 消息列表 -->
+    <div class="chat-messages" id="chat-messages">
+        <!-- 欢迎消息 -->
+        <div class="welcome-message" id="welcome-message">
+            <div class="logo"><img src="/static/book.svg" alt="robot"></div>
+            <h2>哎，我有一个主意</h2>
+            <p>我的想法很多，我来助你！<br>有什么奇思妙想尽管告诉我～</p>
+            <div class="hint">
+                <kbd>↵</kbd> 发送 · <kbd>Shift</kbd> + <kbd>↵</kbd> 换行 · <kbd>👤</kbd> 人格 · <kbd>📖</kbd> 知识库
+            </div>
+            <div class="features">
+                <div class="feature-item">
+                    <span class="fi-icon">⚡</span> 实时流式响应
+                </div>
+                <div class="feature-item">
+                    <span class="fi-icon">📚</span> RAG 知识库
+                </div>
+                <div class="feature-item">
+                    <span class="fi-icon">🤖</span> 温暖陪伴
+                </div>
+                <div class="feature-item">
+                    <span class="fi-icon">🔄</span> 多轮记忆
+                </div>
+                <div class="feature-item">
+                    <span class="fi-icon">🎭</span> 人格切换
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 来源引用（位于输入区上方） -->
+    <div class="sources-bar" id="sources-bar" style="display:none;">
+        <div class="sources-header" onclick="toggleSources()">
+            <span>📚 知识库引用</span>
+            <span class="sources-toggle" id="sources-toggle">展开 ▸</span>
+        </div>
+        <div class="sources-content" id="sources-content" style="display:none;"></div>
+    </div>
+
+    <!-- 输入区域 -->
+    <div class="chat-input-area">
+        <div class="chat-input-wrapper">
+            <textarea
+                id="chat-input"
+                placeholder="输入消息，按 Enter 发送..."
+                rows="1"
+            ></textarea>
+            <button class="btn-clear" id="btn-clear" onclick="clearConversation()" title="清空对话">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+            </button>
+            <button class="btn-send" id="btn-send" onclick="sendMessage()">
+                发送
+            </button>
+        </div>
+        <div class="kb-indicator" id="kb-indicator" style="display:none;">
+            <span>📚 RAG 已开启</span>
+        </div>
+    </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+//  状态
+// ═══════════════════════════════════════
+
+let sessionId = generateUUID();
+let isStreaming = false;
+let ragMode = false;
+let currentSources = [];
+
+// ═══════════════════════════════════════
+//  DOM 引用
+// ═══════════════════════════════════════
+
+const messagesEl = document.getElementById('chat-messages');
+const inputEl = document.getElementById('chat-input');
+const sendBtn = document.getElementById('btn-send');
+const welcomeEl = document.getElementById('welcome-message');
+const kbPanel = document.getElementById('kb-panel');
+const kbToggle = document.getElementById('rag-toggle');
+const kbIndicator = document.getElementById('kb-indicator');
+const fileListEl = document.getElementById('file-list');
+const fileCountEl = document.getElementById('file-count');
+const uploadZone = document.getElementById('upload-zone');
+const fileInput = document.getElementById('file-input');
+const sourcesBar = document.getElementById('sources-bar');
+const sourcesContent = document.getElementById('sources-content');
+const sourcesToggle = document.getElementById('sources-toggle');
+
+// ═══════════════════════════════════════
+//  工具函数
+// ═══════════════════════════════════════
+
+function generateUUID() {
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+        const r = crypto.getRandomValues(new Uint8Array(1))[0] & 0xf | (c === 'y' ? 0x8 : 0x0);
+        return r.toString(16);
+    });
+}
+
+function scrollToBottom() {
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function escapeHtml(text) {
+    const d = document.createElement('div');
+    d.textContent = text;
+    return d.innerHTML;
+}
+
+function formatSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+}
+
+// ═══════════════════════════════════════
+//  人格切换
+// ═══════════════════════════════════════
+
+let currentPersonality = '温柔';
+
+function togglePersonalityPanel() {
+    const panel = document.getElementById('personality-panel');
+    const isOpen = panel.style.display !== 'none';
+    panel.style.display = isOpen ? 'none' : 'block';
+    if (!isOpen) loadPersonalities();
+}
+
+async function loadPersonalities() {
+    try {
+        const resp = await fetch('/api/personalities');
+        const data = await resp.json();
+        const grid = document.getElementById('personality-grid');
+        grid.innerHTML = '';
+        for (const [key, p] of Object.entries(data.personalities)) {
+            const card = document.createElement('div');
+            card.className = 'personality-card' + (key === currentPersonality ? ' active' : '');
+            card.setAttribute('data-personality', key);
+            card.innerHTML = `
+                <div class="pc-emoji">${p.emoji}</div>
+                <div class="pc-name">${p.name}</div>
+                <div class="pc-desc">${p.desc}</div>
+                <div class="pc-short">${p.short}</div>
+            `;
+            card.addEventListener('click', () => selectPersonality(key));
+            grid.appendChild(card);
+        }
+        updateCurrentPersonalityLabel();
+    } catch {}
+}
+
+async function selectPersonality(key) {
+    const resp = await fetch('/api/personality', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: sessionId, personality: key }),
+    });
+    if (!resp.ok) return;
+    currentPersonality = key;
+    document.querySelectorAll('.personality-card').forEach(c => {
+        c.classList.toggle('active', c.dataset.personality === key);
+    });
+    updateCurrentPersonalityLabel();
+    // 自动收起面板
+    document.getElementById('personality-panel').style.display = 'none';
+    // 清空旧对话消息（切换人格就是换一个人）
+    messagesEl.querySelectorAll('.message').forEach(el => el.remove());
+    const t = messagesEl.querySelector('.typing-indicator');
+    if (t) t.remove();
+    const sourcesBar = document.getElementById('sources-bar');
+    if (sourcesBar) sourcesBar.style.display = 'none';
+    welcomeEl.style.display = 'none';
+    // 显示切换提示
+    const data = await resp.json();
+    showMessage('assistant', `🎭 已切换至 **${data.emoji} ${data.name}**\n\n${data.emoji} ${data.name === '流萤' ? '嗨，又见面啦…我的意思，很高兴见到你。和往常一样，叫我「流萤」吧。' : `嗨～我是${data.name}，接下来由我陪你聊天！`}`);
+}
+
+function updateCurrentPersonalityLabel() {
+    const label = document.getElementById('current-personality-name');
+    const emojis = { '温柔': '😊', '知性': '📚', '流萤': '🦋' };
+    label.textContent = `${emojis[currentPersonality] || ''} ${currentPersonality}`;
+}
+
+// ═══════════════════════════════════════
+//  知识库面板
+// ═══════════════════════════════════════
+
+function toggleKnowledgeBase() {
+    const isOpen = kbPanel.style.display !== 'none';
+    kbPanel.style.display = isOpen ? 'none' : 'block';
+    if (!isOpen) refreshFileList();
+}
+
+// RAG 开关
+kbToggle.addEventListener('change', function() {
+    ragMode = this.checked;
+    kbIndicator.style.display = ragMode ? 'block' : 'none';
+});
+
+// 拖拽上传
+uploadZone.addEventListener('dragover', e => {
+    e.preventDefault();
+    uploadZone.classList.add('drag-over');
+});
+uploadZone.addEventListener('dragleave', () => {
+    uploadZone.classList.remove('drag-over');
+});
+uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.classList.remove('drag-over');
+    if (e.dataTransfer.files.length) {
+        uploadFiles(e.dataTransfer.files);
+    }
+});
+fileInput.addEventListener('change', () => {
+    if (fileInput.files.length) {
+        uploadFiles(fileInput.files);
+        fileInput.value = '';
+    }
+});
+
+async function uploadFiles(files) {
+    for (const file of files) {
+        const ext = '.' + file.name.split('.').pop().toLowerCase();
+        const allowed = ['.txt', '.md', '.pdf', '.csv'];
+        if (!allowed.includes(ext)) {
+            showError(`不支持的文件类型: ${ext}`);
+            continue;
+        }
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        // 显示上传中
+        const item = addFileItem(file.name, 'uploading', formatSize(file.size));
+        try {
+            const resp = await fetch('/api/knowledge/upload', { method: 'POST', body: formData });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.detail || '上传失败');
+            item.classList.add('uploaded');
+            item.querySelector('.file-status').textContent = `✅ ${data.chunks} 块`;
+            showMessage('assistant', `📚 已导入 **${file.name}**（${data.chunks} 个文本块）`);
+        } catch (err) {
+            item.classList.add('error');
+            item.querySelector('.file-status').textContent = '❌ ' + err.message;
+        }
+    }
+    refreshFileList();
+}
+
+function addFileItem(name, status, size) {
+    const empty = fileListEl.querySelector('.kb-empty');
+    if (empty) empty.remove();
+
+    const item = document.createElement('div');
+    item.className = 'kb-file-item ' + status;
+    item.innerHTML = `
+        <div class="file-info">
+            <span class="file-icon">${getFileIcon(name)}</span>
+            <span class="file-name">${escapeHtml(name)}</span>
+            <span class="file-size">${size}</span>
+        </div>
+        <span class="file-status">${status === 'uploading' ? '⏳ 处理中...' : ''}</span>
+        <button class="file-delete" onclick="deleteFile('${escapeHtml(name)}')" title="删除">✕</button>
+    `;
+    fileListEl.appendChild(item);
+    return item;
+}
+
+function getFileIcon(name) {
+    const ext = name.split('.').pop().toLowerCase();
+    if (ext === 'pdf') return '📕';
+    if (ext === 'txt') return '📄';
+    if (ext === 'md') return '📝';
+    if (ext === 'csv') return '📊';
+    return '📄';
+}
+
+async function deleteFile(name) {
+    if (!confirm(`确定要删除 "${name}" 吗？`)) return;
+    try {
+        const resp = await fetch(`/api/knowledge/files/${encodeURIComponent(name)}`, { method: 'DELETE' });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail);
+        showMessage('assistant', `🗑️ 已删除 **${name}**，知识库已重建`);
+        refreshFileList();
+    } catch (err) {
+        showError(`删除失败: ${err.message}`);
+    }
+}
+
+async function refreshFileList() {
+    try {
+        const resp = await fetch('/api/knowledge/files');
+        const data = await resp.json();
+        fileListEl.innerHTML = '';
+
+        if (!data.files || data.files.length === 0) {
+            fileListEl.innerHTML = '<div class="kb-empty">暂无文件，上传文档开始构建知识库</div>';
+            fileCountEl.textContent = '0 个文件';
+            return;
+        }
+
+        fileCountEl.textContent = `${data.files.length} 个文件`;
+        for (const f of data.files) {
+            const item = document.createElement('div');
+            item.className = 'kb-file-item uploaded';
+            item.innerHTML = `
+                <div class="file-info">
+                    <span class="file-icon">${getFileIcon(f.name)}</span>
+                    <span class="file-name">${escapeHtml(f.name)}</span>
+                    <span class="file-size">${formatSize(f.size)}</span>
+                </div>
+                <span class="file-status">✅ 已索引</span>
+                <button class="file-delete" onclick="deleteFile('${escapeHtml(f.name)}')" title="删除">✕</button>
+            `;
+            fileListEl.appendChild(item);
+        }
+    } catch {}
+}
+
+// ═══════════════════════════════════════
+//  来源引用
+// ═══════════════════════════════════════
+
+function showSources(sources) {
+    currentSources = sources;
+    if (!sources || sources.length === 0) {
+        sourcesBar.style.display = 'none';
+        return;
+    }
+
+    sourcesBar.style.display = 'block';
+    sourcesContent.style.display = 'none';
+    sourcesToggle.textContent = '展开 ▸';
+
+    let html = '';
+    for (const s of sources) {
+        const pageInfo = s.page != null ? ` · 第 ${s.page + 1} 页` : '';
+        // 检索阶段分数：重排分 > 向量分 > BM25 分，便于观察各环节贡献
+        const chips = [];
+        if (s.vector_score != null) chips.push(`<span class="score-chip">向量 ${Number(s.vector_score).toFixed(3)}</span>`);
+        if (s.bm25_score != null) chips.push(`<span class="score-chip">BM25 ${Number(s.bm25_score).toFixed(2)}</span>`);
+        if (s.rrf_score != null) chips.push(`<span class="score-chip">RRF ${Number(s.rrf_score).toFixed(4)}</span>`);
+        if (s.rerank_score != null) chips.push(`<span class="score-chip score-chip-accent">重排 ${Number(s.rerank_score).toFixed(3)}</span>`);
+        const chipsHtml = chips.length ? `<div class="source-scores">${chips.join('')}</div>` : '';
+        html += `
+            <div class="source-item">
+                <div class="source-meta">
+                    <span class="source-file">📄 ${escapeHtml(s.source)}</span>
+                    <span class="source-score">混合检索 · 精排${pageInfo}</span>
+                </div>
+                ${chipsHtml}
+                <div class="source-text">${escapeHtml(s.content)}</div>
+            </div>
+        `;
+    }
+    sourcesContent.innerHTML = html;
+}
+
+function toggleSources() {
+    const isOpen = sourcesContent.style.display !== 'none';
+    sourcesContent.style.display = isOpen ? 'none' : 'block';
+    sourcesToggle.textContent = isOpen ? '展开 ▸' : '收起 ▾';
+}
+
+// ═══════════════════════════════════════
+//  渲染消息
+// ═══════════════════════════════════════
+
+function showMessage(role, content) {
+    welcomeEl.style.display = 'none';
+    const template = document.getElementById('message-template');
+    const el = template.content.cloneNode(true);
+    const msg = el.querySelector('.message');
+    msg.classList.add(role);
+    msg.querySelector('.avatar').textContent = role === 'user' ? '👤' : '';
+    msg.querySelector('.bubble').innerHTML = renderMarkdown(content);
+    messagesEl.appendChild(el);
+    scrollToBottom();
+}
+
+function renderMarkdown(text) {
+    let html = escapeHtml(text);
+    html = html.replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+        const lc = lang ? ` class="language-${escapeHtml(lang)}"` : '';
+        return `<pre><code${lc}>${escapeHtml(code.trim())}</code></pre>`;
+    });
+    html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+    html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    html = html.replace(/\n/g, '<br>');
+    return html;
+}
+
+function showTyping() {
+    const t = document.getElementById('typing-template');
+    messagesEl.appendChild(t.content.cloneNode(true));
+    scrollToBottom();
+}
+
+function hideTyping() {
+    const t = messagesEl.querySelector('.typing-indicator');
+    if (t) t.remove();
+}
+
+function showError(msg) {
+    const t = document.getElementById('message-template');
+    const el = t.content.cloneNode(true);
+    const m = el.querySelector('.message');
+    m.classList.add('error');
+    m.querySelector('.avatar').textContent = '⚠️';
+    m.querySelector('.bubble').textContent = msg;
+    messagesEl.appendChild(el);
+    scrollToBottom();
+}
+
+// ═══════════════════════════════════════
+//  核心：发送消息
+// ═══════════════════════════════════════
+
+async function sendMessage() {
+    const text = inputEl.value.trim();
+    if (!text || isStreaming) return;
+
+    inputEl.value = '';
+    inputEl.style.height = 'auto';
+    sendBtn.disabled = true;
+
+    showMessage('user', text);
+    showTyping();
+
+    isStreaming = true;
+    let useRag = ragMode;
+
+    try {
+        const resp = await fetch('/api/chat/stream', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                message: text,
+                session_id: sessionId,
+                use_rag: useRag,
+            }),
+        });
+
+        if (!resp.ok) {
+            const err = await resp.json();
+            throw new Error(err.detail || `请求失败 (${resp.status})`);
+        }
+
+        hideTyping();
+
+        // 创建 AI 回复气泡
+        const template = document.getElementById('message-template');
+        const el = template.content.cloneNode(true);
+        const msg = el.querySelector('.message');
+        msg.classList.add('assistant');
+        msg.querySelector('.avatar').textContent = '';
+        msg.querySelector('.bubble').textContent = '';
+        messagesEl.appendChild(el);
+        scrollToBottom();
+
+        const bubble = msg.querySelector('.bubble');
+        let fullReply = '';
+        let hasSources = false;
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() || '';
+
+            for (const line of lines) {
+                if (!line.startsWith('data: ')) continue;
+                const data = line.slice(6);
+
+                if (data === '[DONE]') continue;
+
+                try {
+                    // 尝试解析 JSON 元数据
+                    const meta = JSON.parse(data);
+                    if (meta.session_id) {
+                        sessionId = meta.session_id;
+                        continue;
+                    }
+                    if (meta.type === 'sources') {
+                        hasSources = true;
+                        showSources(meta.data);
+                        continue;
+                    }
+                } catch {}
+
+                // 普通文本块
+                fullReply += data;
+                bubble.innerHTML = renderMarkdown(fullReply);
+                scrollToBottom();
+            }
+        }
+
+        // 如果没有来源，隐藏来源栏
+        if (!hasSources) {
+            sourcesBar.style.display = 'none';
+        }
+
+        // 添加引用标记到气泡底部
+        if (hasSources && currentSources.length > 0) {
+            const refBadge = document.createElement('div');
+            refBadge.className = 'rag-badge';
+            refBadge.textContent = `📚 引用了 ${currentSources.length} 个知识来源`;
+            bubble.appendChild(refBadge);
+        }
+
+        isStreaming = false;
+
+    } catch (err) {
+        hideTyping();
+        showError(`❌ ${err.message}`);
+        isStreaming = false;
+    } finally {
+        sendBtn.disabled = false;
+        inputEl.focus();
+    }
+}
+
+async function clearConversation() {
+    if (isStreaming) return;
+    try {
+        const r = await fetch('/api/conversation/new', { method: 'POST' });
+        const d = await r.json();
+        sessionId = d.session_id;
+    } catch {
+        sessionId = generateUUID();
+    }
+    messagesEl.querySelectorAll('.message').forEach(el => el.remove());
+    const t = messagesEl.querySelector('.typing-indicator');
+    if (t) t.remove();
+    welcomeEl.style.display = 'flex';
+    sourcesBar.style.display = 'none';
+    inputEl.value = '';
+    inputEl.focus();
+}
+
+async function startNewChat() {
+    if (!confirm('确定要开始新的对话吗？')) return;
+    try {
+        const r = await fetch('/api/conversation/new', { method: 'POST' });
+        const d = await r.json();
+        sessionId = d.session_id;
+    } catch {
+        sessionId = generateUUID();
+    }
+    messagesEl.querySelectorAll('.message').forEach(el => el.remove());
+    const t = messagesEl.querySelector('.typing-indicator');
+    if (t) t.remove();
+    welcomeEl.style.display = 'flex';
+    sourcesBar.style.display = 'none';
+    inputEl.value = '';
+    inputEl.focus();
+}
+
+// ═══════════════════════════════════════
+//  快捷键 & 事件
+// ═══════════════════════════════════════
+
+inputEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+    }
+});
+
+inputEl.addEventListener('input', () => {
+    inputEl.style.height = 'auto';
+    inputEl.style.height = Math.min(inputEl.scrollHeight, 150) + 'px';
+});
+
+inputEl.focus();
+
+// 加载时初始化（后台）
+setTimeout(() => {
+    refreshFileList();
+    loadPersonalities();
+    checkApiStatus();
+}, 500);
+
+async function checkApiStatus() {
+    try {
+        const r = await fetch('/api/status');
+        const d = await r.json();
+        if (!d.api_configured) {
+            showMessage('assistant', '⚠️ **API 密钥未配置**\n\n请按照以下步骤操作：\n\n1. 将 `.env.example` 复制为 `.env`\n2. 填入你的 Anthropic API 密钥\n3. 重启服务\n\n密钥从 [Anthropic Console](https://console.anthropic.com/) 获取。');
+        }
+        if (d.knowledge_base && d.knowledge_base.ready) {
+            refreshFileList();
+        }
+    } catch {}
+}
+</script>
+
+<!-- 模板 -->
+<template id="message-template">
+    <div class="message">
+        <div class="avatar"></div>
+        <div class="bubble"></div>
+    </div>
+</template>
+
+<template id="typing-template">
+    <div class="typing-indicator">
+        <div class="avatar"></div>
+        <div class="typing-dots">
+            <span></span>
+            <span></span>
+            <span></span>
+        </div>
+    </div>
+</template>
+</body>
+</html>

@@ -1,0 +1,25 @@
+# 构建上下文排除项（减小镜像、避免密钥/缓存泄露）
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.git/
+.gitignore
+.DS_Store
+.vscode/
+.idea/
+results/
+logs/
+*.log
+.env
+.env.example
+*.md
+!README.md
+tests/
+
+.env*
+knowledge_data/*
+!knowledge_data/uploads/
+knowledge_data/uploads/*
+!knowledge_data/uploads/sample-*.txt

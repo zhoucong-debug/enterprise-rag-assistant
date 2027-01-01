@@ -1,0 +1,4 @@
+# 与源码使用的旧版文本分块接口兼容
+langchain>=0.2,<1
+langchain-community>=0.2,<0.4
+langchain-core>=0.2,<1
